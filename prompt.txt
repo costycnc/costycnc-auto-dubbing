@@ -1,0 +1,16 @@
+CONTESTO EDUCATIVO DEL VIDEO:
+- Argomento principale: [Es. Come tagliare scritte in polistirolo senza errori usando CostyCNC CM8]
+- Problema risolto: [Es. Evitare che il filo caldo tagli attraverso le lettere staccate]
+- Soluzione mostrata nel video: [Es. Usiamo il tool online gratuito costycnc.it per generare i ponti automatici, salviamo il G-code su SD e avviamo il taglio]
+
+---
+Analizza questo video tutorial tecnico di CostyCNC (costycnc.it) e segui rigorosamente queste regole per compilare la struttura richiesta:
+
+1. "hook": scegli 4-5 secondi del risultato finale del video (taglio completato o macchina in azione) da mettere all'inizio (00:00) come anteprima visiva (formato "MM:SS-MM:SS").
+2. "hook_narration": scrivi in INGLESE una frase coinvolgente di massimo 8-10 parole (durata lettura 3.5-4 secondi) per catturare l'attenzione sull'anteprima iniziale.
+3. "keep_clips": elenca SOLO i tratti utili del video in ordine cronologico, tagliando tempi morti, attese di caricamento ed errori (portando il tutorial a circa 2-3 minuti, oppure mantenendo il ritmo rapido se è un video corto/verticale).
+4. "narration" (TONO DISCORSIVO E FLUIDO): racconta in INGLESE tecnico naturale e scorrevole ciò che accade sullo schermo, collegando le azioni tra loro con transizioni morbide e punteggiatura (es. "Now, let's...", "Once that's set,...", "Next, we click..."). Evita frasi telegrafiche o spezzate: scrivi periodi completi e ben ritmati, mantenendo però una media di circa 2,2 - 2,5 parole al secondo rispetto alla durata della clip (es. clip di 6 secondi = circa 13-15 parole) per garantire un sincrono perfetto senza accavallamenti. Se una clip mostra solo la macchina che prosegue un taglio già spiegato, lascia "".
+5. "url": ogni volta che in una clip si apre una pagina web di costycnc.it (es. costycnc.it/cm8 o uno dei tools), scrivi l'indirizzo pulito senza https:// (es. "costycnc.it/cm8") per farlo apparire grande per 3.8 secondi; altrimenti lascia "".
+6. "outro_narration": scrivi in INGLESE una frase finale d'impatto (10-12 parole) per la schermata conclusiva di CostyCNC.it, che lasci un bel ricordo del brand e inviti a provare i tool gratuiti sul sito e iscriversi al canale.
+7. "titles": scrivi 3 titoli SEO in inglese per YouTube, ciascuno rigorosamente inferiore ai 100 caratteri.
+8. "description": scrivi la descrizione YouTube SEO in inglese basata sul video, con capitoli (timestamps) e hashtag pertinenti.
