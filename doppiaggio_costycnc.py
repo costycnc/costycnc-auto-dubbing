@@ -1,17 +1,11 @@
-# Eseguire queste due righe su Google Colab prima di importare lo script:
+# Su Google Colab esegui prima:
 # !pip install -q google-genai pydantic piper-tts pydub pillow beautifulsoup4 requests
 # !apt-get -qq install -y ffmpeg fonts-dejavu-core
 
 import warnings
 warnings.filterwarnings("ignore", category=SyntaxWarning)
 
-import json
-import os
-import re
-import time
-import subprocess
-import tempfile
-import requests
+import json, os, re, time, subprocess, tempfile, requests
 from io import BytesIO
 from typing import List, Optional
 from pydantic import BaseModel, Field
@@ -235,7 +229,7 @@ def run_all():
         return
 
     if os.path.exists(APPROVED_JSON):
-        print(f"📄 Trovato '{APPROVED_JSON}': salto analisi Gemini e monto subito il video finale!")
+        print(f"📄 Trovato '{APPROVED_JSON}': monto subito il video finale!")
         with open(APPROVED_JSON, "r", encoding="utf-8") as f:
             plan = json.load(f)
     else:
@@ -243,13 +237,9 @@ def run_all():
             print(f"⚠️ ERRORE: Carica '{PROMPT_FILE}' (oppure '{APPROVED_JSON}') nella cartella a sinistra!")
             return
 
-        try:
-            api_key = userdata.get("GEMINI_API_KEY")
-            os.environ["GOOGLE_GENAI_API_VERSION"] = "v1beta"
-            client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
-        except Exception as e:
-            print(f"⚠️ ERRORE API KEY: Verifica di aver attivato 'GEMINI_API_KEY' nei Secrets a sinistra. Dettagli: {e}")
-            return
+        api_key = userdata.get("GEMINI_API_KEY")
+        os.environ["GOOGLE_GENAI_API_VERSION"] = "v1beta"
+        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
 
         with open(PROMPT_FILE, "r", encoding="utf-8") as f:
             prompt_utente = f.read().strip()
@@ -260,29 +250,16 @@ def run_all():
             time.sleep(3)
             video_up = client.files.get(name=video_up.name)
 
-        modelli = ["gemini-3-flash-preview", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
-        resp_plan = None
-        for tentativo, mod in enumerate(modelli, 1):
-            try:
-                print(f"   Tentativo {tentativo} con {mod} (Alta Risoluzione)...")
-                resp_plan = client.models.generate_content(
-                    model=mod,
-                    contents=[video_up, prompt_utente],
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        response_schema=VideoPlan,
-                        temperature=0.1,
-                        media_resolution="MEDIA_RESOLUTION_HIGH",
-                    ),
-                )
-                break
-            except Exception as e:
-                if "503" in str(e) or "429" in str(e) or "UNAVAILABLE" in str(e):
-                    print(f"   ⏳ Server occupato (tentativo {tentativo}/3), attendo 10 secondi...")
-                    time.sleep(10)
-                else:
-                    raise e
-
+        resp_plan = client.models.generate_content(
+            model="gemini-3-flash-preview",
+            contents=[video_up, prompt_utente],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=VideoPlan,
+                temperature=0.1,
+                media_resolution="MEDIA_RESOLUTION_HIGH",
+            ),
+        )
         client.files.delete(name=video_up.name)
         plan = json.loads(resp_plan.text)
 
@@ -484,6 +461,5 @@ def run_all():
 
 if __name__ == "__main__":
     run_all()
-
 
 
