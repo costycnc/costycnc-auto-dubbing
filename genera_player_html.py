@@ -62,28 +62,30 @@ def genera_player_html():
 
     prompt_completo = (
         f"{prompt_utente}\n\n"
-        "IMPORTANTE: Oltre ai testi in inglese (hook_narration e narration), compila anche i campi "
-        "'hook_narration_it' e 'narration_it' con la traduzione fedele in ITALIANO per il controllo visivo."
+        "IMPORTANTE: Osserva con massima attenzione ogni singolo numero, menu e clic sullo schermo "
+        "in ordine cronologico esatto. Oltre ai testi in inglese (hook_narration e narration), compila "
+        "anche i campi 'hook_narration_it' e 'narration_it' con la traduzione fedele in ITALIANO."
     )
 
-    print("1/2 - Analisi video con Gemini 3.5 Flash Lite...")
+    print("1/2 - Analisi video ad alta risoluzione con Gemini 3 Flash...")
     video_up = client.files.upload(file=VIDEO_FILE)
     while video_up.state.name == "PROCESSING":
         time.sleep(3)
         video_up = client.files.get(name=video_up.name)
 
-    modelli = ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
+    modelli = ["gemini-3-flash-preview", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
     resp = None
     for tentativo, mod in enumerate(modelli, 1):
         try:
-            print(f"   Tentativo {tentativo} con {mod}...")
+            print(f"   Tentativo {tentativo} con {mod} (Alta Risoluzione)...")
             resp = client.models.generate_content(
                 model=mod,
                 contents=[video_up, prompt_completo],
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=VideoPlan,
-                    temperature=0.2,
+                    temperature=0.1,
+                    media_resolution="MEDIA_RESOLUTION_HIGH",
                 ),
             )
             break
