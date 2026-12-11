@@ -10,7 +10,7 @@ An automated pipeline powered by **Google Gemini API**, **Piper TTS**, and **FFm
 3. **Fast Local Voiceover (Piper TTS):** Generates synchronized English narration (`en_US-ryan-medium`) locally without hitting API rate limits.
 4. **Automated Post-Production (FFmpeg + Pillow):**
    - Overlays clean graphic banners for mentioned URLs (e.g., `costycnc.it`).
-   - Appends a dynamic branded outro card pulling live imagery from CostyCNC.it.
+   - Appends a dynamic branded outro card pulling live imagery from CostyCNC.
    - Generates or mixes royalty-free background music with **automatic audio ducking** (lowers music volume whenever the voice speaks).
 5. **Complete YouTube Publishing Kit:** Automatically exports the final rendered video (`CostyCNC_Tutorial_Pronto.mp4`), synced subtitles (`subtitles_EN.srt`), and an SEO text file (`descrizione_youtube.txt`) containing title ideas, video description, and relevant links scraped from `costycnc.it`.
 
@@ -26,7 +26,7 @@ An automated pipeline powered by **Google Gemini API**, **Piper TTS**, and **FFm
 ## 🚀 How to Run on Google Colab
 
 ### 1. Set Up Your API Key
-1. Open [Google Colab](https://google.com).
+1. Open Google Colab (`colab.research.google.com`).
 2. Click the **Key icon (Secrets)** on the left sidebar.
 3. Add a new secret named `GEMINI_API_KEY`, paste your Google AI Studio API key, and toggle **Notebook access** on.
 
@@ -37,11 +37,11 @@ In the Colab left sidebar (folder icon), upload:
 * `music.mp3` *(optional: if omitted, an ambient background track is generated automatically)*
 
 ### 3. Step A — Preview & Edit Cuts (Recommended)
-Paste and run in a Colab cell (replace `YOUR_USERNAME` with your GitHub username):
+Paste and run in a Colab cell (replace `YOUR_USERNAME` with your GitHub username and `*` with `.`):
 
 ```python
 !pip install -q google-genai pydantic
-!wget -q -O genera_player_html.py "https://githubusercontent.com"
+!wget -q -O genera_player_html.py "https://raw.githubusercontent.com/YOUR_USERNAME/costycnc-auto-dubbing/main/genera_player_html.py"
 import genera_player_html
 genera_player_html.genera_player_html()
 ```
@@ -49,12 +49,12 @@ genera_player_html.genera_player_html()
 Download `anteprima.html`, place it in the same folder as `video.mp4` on your computer, and open it in your browser to review the cuts and subtitles. If you edit any lines, click **Scarica JSON Corretto** (`piano_approvato.json`) and upload it back to Colab.
 
 ### 4. Step B — Final Video Rendering & Dubbing
-Paste and run in a Colab cell:
+Paste and run in a Colab cell (replace `YOUR_USERNAME` with your GitHub username and `*` with `.`):
 
 ```python
 !pip install -q google-genai pydantic piper-tts pydub pillow beautifulsoup4 requests
 !apt-get -qq install -y ffmpeg fonts-dejavu-core
-!wget -q -O doppiaggio_costycnc.py "https://githubusercontent.com"
+!wget -q -O doppiaggio_costycnc.py "https://raw.githubusercontent.com/YOUR_USERNAME/costycnc-auto-dubbing/main/doppiaggio_costycnc.py"
 import doppiaggio_costycnc
 doppiaggio_costycnc.run_all()
 ```
@@ -63,4 +63,3 @@ Once finished, Colab will automatically download:
 * `CostyCNC_Tutorial_Pronto.mp4`
 * `subtitles_EN.srt`
 * `descrizione_youtube.txt`
-
