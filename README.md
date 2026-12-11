@@ -41,7 +41,7 @@ Paste and run in a Colab cell (replace `YOUR_USERNAME` with your GitHub username
 
 ```python
 !pip install -q google-genai pydantic
-!wget -q -O genera_player_html.py "https://raw.githubusercontent.com/YOUR_USERNAME/costycnc-auto-dubbing/main/genera_player_html.py"
+!wget -q -O genera_player_html.py "https://raw.githubusercontent.com/costycnc/costycnc-auto-dubbing/main/genera_player_html.py"
 import genera_player_html
 genera_player_html.genera_player_html()
 ```
@@ -54,7 +54,7 @@ Paste and run in a Colab cell (replace `YOUR_USERNAME` with your GitHub username
 ```python
 !pip install -q google-genai pydantic piper-tts pydub pillow beautifulsoup4 requests
 !apt-get -qq install -y ffmpeg fonts-dejavu-core
-!wget -q -O doppiaggio_costycnc.py "https://raw*githubusercontent*com/YOUR_USERNAME/costycnc-auto-dubbing/main/doppiaggio_costycnc.py"
+!wget -q -O doppiaggio_costycnc.py "https://raw.githubusercontent.com/costycnc/costycnc-auto-dubbing/main/doppiaggio_costycnc.py"
 import doppiaggio_costycnc
 doppiaggio_costycnc.run_all()
 ```
