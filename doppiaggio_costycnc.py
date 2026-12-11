@@ -254,23 +254,25 @@ def run_all():
         with open(PROMPT_FILE, "r", encoding="utf-8") as f:
             prompt_utente = f.read().strip()
 
-        print("0/5 - Invio video e prompt.txt a Gemini per analisi, tagli e traduzione...")
+        print("0/5 - Invio video ad alta risoluzione e prompt.txt a Gemini...")
         video_up = client.files.upload(file=VIDEO_FILE)
         while video_up.state.name == "PROCESSING":
             time.sleep(3)
             video_up = client.files.get(name=video_up.name)
 
-        modelli = ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview"]
+        modelli = ["gemini-3-flash-preview", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
         resp_plan = None
         for tentativo, mod in enumerate(modelli, 1):
             try:
+                print(f"   Tentativo {tentativo} con {mod} (Alta Risoluzione)...")
                 resp_plan = client.models.generate_content(
                     model=mod,
                     contents=[video_up, prompt_utente],
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
                         response_schema=VideoPlan,
-                        temperature=0.2,
+                        temperature=0.1,
+                        media_resolution="MEDIA_RESOLUTION_HIGH",
                     ),
                 )
                 break
@@ -482,5 +484,6 @@ def run_all():
 
 if __name__ == "__main__":
     run_all()
+
 
 
