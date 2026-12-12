@@ -366,7 +366,7 @@ def run_all(lingua="EN"):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
         print(f"2/5 - Generazione voce locale {lang} ({voice_model})...")
-        subprocess.run(["python3", "-m", "piper.download_voices", voice_model], check=True)
+        onnx_path = prepara_modello_piper(voice_model)
 
         final_audio = AudioSegment.empty()
         curr_audio_ms = 0
