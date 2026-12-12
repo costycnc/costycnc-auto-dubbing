@@ -68,6 +68,32 @@ def ms_to_srt(ms):
     s, milli = divmod(rem, 1000)
     return f"{h:02d}:{m:02d}:{s:02d},{milli:03d}"
 
+def prepara_modello_piper(voice_name):
+    onnx_file = f"{voice_name}.onnx"
+    json_file = f"{voice_name}.onnx.json"
+
+    # 1. Se li hai già caricati tu dal PC su Colab, li usa subito
+    if os.path.exists(onnx_file) and os.path.exists(json_file):
+        print(f"   📁 Trovati file locali '{onnx_file}' e '{json_file}'!")
+        return onnx_file
+
+    # 2. Altrimenti li scarica automaticamente
+    print(f"   🌐 File locali non trovati, scarico '{onnx_file}'...")
+    host = "huggingface" + ".co"
+    repo = "/".join(["rhasspy", "piper-voices", "resolve", "main"])
+    percorsi = {
+        "en_US-ryan-medium": "en/en_US/ryan/medium/en_US-ryan-medium",
+        "it_IT-riccardo-x_low": "it/it_IT/riccardo/x_low/it_IT-riccardo-x_low",
+    }
+    sub = percorsi.get(voice_name, "en/en_US/ryan/medium/en_US-ryan-medium")
+    for ext, dest in [(".onnx", onnx_file), (".onnx.json", json_file)]:
+        r = requests.get(f"https://{host}/{repo}/{sub}{ext}", timeout=30)
+        r.raise_for_status()
+        with open(dest, "wb") as f:
+            f.write(r.content)
+    return onnx_file
+
+
 def genera_voce(testo, out_wav, voice_model):
     subprocess.run([
         "python3", "-m", "piper", "-m", voice_model, "--length-scale", "0.90", "-f", out_wav
