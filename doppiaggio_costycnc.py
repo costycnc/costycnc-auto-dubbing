@@ -242,7 +242,7 @@ def trova_link_costycnc(testo_video):
 def run_all(lingua="EN"):
     lang = str(lingua).strip().upper()
     is_it = (lang == "IT")
-    voice_model = "it_IT-riccardo-x_low" if is_it else "en_US-ryan-medium"
+    voice_model = "it_IT-paola-medium" if is_it else "en_US-ryan-medium"
     final_video_out = f"CostyCNC_Tutorial_{lang}.mp4"
     srt_out = f"subtitles_{lang}.srt"
     desc_out = f"descrizione_youtube_{lang}.txt"
