@@ -17,6 +17,10 @@ HTML_OUT = "anteprima.html"
 JSON_CACHE = "piano_approvato.json"
 # ================================================
 
+class EventoVideo(BaseModel):
+    timestamp: str = Field(description="Minuto e secondo esatto (es. 00:15)")
+    cosa_succede_it: str = Field(description="Descrizione dettagliata in ITALIANO di ciò che Gemini vede e capisce in questo momento")
+
 class ClipItem(BaseModel):
     start: str = Field(description="Inizio clip formato MM:SS.ms o HH:MM:SS.ms")
     end: str = Field(description="Fine clip formato MM:SS.ms o HH:MM:SS.ms")
@@ -25,6 +29,8 @@ class ClipItem(BaseModel):
     url: Optional[str] = Field(default="", description="Eventuale URL breve da mostrare a schermo")
 
 class VideoPlan(BaseModel):
+    riassunto_generale_it: str = Field(description="Breve riassunto in ITALIANO dell'intero video per verificare che l'AI abbia capito l'argomento")
+    cronologia_completa_it: List[EventoVideo] = Field(description="Elenco cronologico minuto per minuto di TUTTO ciò che accade nel video originale")
     hook: str = Field(default="", description="Intervallo anteprima finale es. 01:10-01:14")
     hook_narration_it: str = Field(default="", description="Frase in ITALIANO per l'anteprima iniziale")
     hook_narration: str = Field(default="", description="Frase inglese per l'anteprima iniziale")
@@ -62,12 +68,13 @@ def genera_player_html():
 
     prompt_completo = (
         f"{prompt_utente}\n\n"
-        "IMPORTANTE: Osserva con massima attenzione ogni singolo numero, menu e clic sullo schermo "
-        "in ordine cronologico esatto. Oltre ai testi in inglese (hook_narration e narration), compila "
-        "anche i campi 'hook_narration_it' e 'narration_it' con la traduzione fedele in ITALIANO."
+        "IMPORTANTE PER IL CONTROLLO QUALITÀ:\n"
+        "1. Compila 'riassunto_generale_it' e 'cronologia_completa_it' descrivendo in ITALIANO minuto per minuto "
+        "tutto ciò che vedi succedere nel video originale (anche i dettagli tecnici, i numeri cambiati e i passaggi).\n"
+        "2. Oltre ai testi in inglese (hook_narration e narration), compila 'hook_narration_it' e 'narration_it' in ITALIANO."
     )
 
-    print("1/2 - Analisi video ad alta risoluzione con Gemini 3 Flash...")
+    print("1/2 - Analisi completa video ad alta risoluzione con Gemini...")
     video_up = client.files.upload(file=VIDEO_FILE)
     while video_up.state.name == "PROCESSING":
         time.sleep(3)
@@ -77,7 +84,7 @@ def genera_player_html():
     resp = None
     for tentativo, mod in enumerate(modelli, 1):
         try:
-            print(f"   Tentativo {tentativo} con {mod} (Alta Risoluzione)...")
+            print(f"   Tentativo {tentativo} con {mod}...")
             resp = client.models.generate_content(
                 model=mod,
                 contents=[video_up, prompt_completo],
@@ -102,20 +109,18 @@ def genera_player_html():
     with open(JSON_CACHE, "w", encoding="utf-8") as f:
         json.dump(plan, f, indent=2, ensure_ascii=False)
 
-    print("2/2 - Creazione player interattivo 'anteprima.html'...")
+    print("2/2 - Creazione dashboard interattiva 'anteprima.html'...")
     segmenti_js = []
     hook_str = plan.get("hook", "")
     if hook_str and "-" in hook_str:
         hs, he = [to_sec(x) for x in hook_str.split("-")]
         if he > hs:
             segmenti_js.append({
-                "label": "ANTEPRIMA INIZIALE (Hook)",
-                "start": hs,
-                "end": he,
+                "label": f"ANTEPRIMA INIZIALE (Hook: {hook_str})",
+                "start": hs, "end": he,
                 "it": plan.get("hook_narration_it", ""),
                 "en": plan.get("hook_narration", ""),
-                "isHook": True,
-                "clipIdx": -1
+                "isHook": True, "clipIdx": -1
             })
 
     for idx, c in enumerate(plan.get("keep_clips", [])):
@@ -123,48 +128,95 @@ def genera_player_html():
         if e_sec > s_sec:
             segmenti_js.append({
                 "label": f"Clip {idx+1} ({c['start']} - {c['end']})",
-                "start": s_sec,
-                "end": e_sec,
+                "start": s_sec, "end": e_sec,
                 "it": c.get("narration_it", ""),
                 "en": c.get("narration", ""),
-                "isHook": False,
-                "clipIdx": idx
+                "isHook": False, "clipIdx": idx
             })
 
     template_html = """<!DOCTYPE html>
-<html lang="it"><head><meta charset="UTF-8"><title>Anteprima CostyCNC</title>
+<html lang="it"><head><meta charset="UTF-8"><title>Controllo AI & Anteprima — CostyCNC</title>
 <style>
-  body { font-family: sans-serif; background: #0f172a; color: #fff; padding: 20px; display: flex; justify-content: center; }
-  .box { max-width: 860px; width: 100%; }
-  video { width: 100%; max-height: 55vh; background: #000; border-radius: 10px; }
-  .sub { background: #1e293b; border-left: 5px solid #facc15; padding: 14px; border-radius: 8px; margin-top: 10px; }
-  .it { font-size: 20px; font-weight: bold; color: #fde047; margin: 4px 0; }
-  .en { font-size: 16px; color: #cbd5e1; margin: 4px 0; }
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; display: flex; justify-content: center; }
+  .box { max-width: 960px; width: 100%; }
+  video { width: 100%; max-height: 52vh; background: #000; border-radius: 10px; border: 1px solid #334155; }
+  .card { background: #1e293b; border-radius: 10px; padding: 16px; margin-top: 15px; border: 1px solid #334155; }
+  .sub { border-left: 5px solid #facc15; }
+  .it { font-size: 19px; font-weight: bold; color: #fde047; margin: 4px 0; }
+  .en { font-size: 15px; color: #cbd5e1; margin: 4px 0; }
   .btns { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; }
   button { background: #3b82f6; color: #fff; border: none; padding: 10px 15px; border-radius: 7px; font-weight: bold; cursor: pointer; }
   button.ok { background: #10b981; }
-  .item { background: #1e293b; padding: 10px; border-radius: 7px; margin-bottom: 8px; border: 1px solid #334155; }
-  .item.act { border-color: #facc15; background: #27354f; }
-  input { width: 96%; background: #0f172a; color: #fff; border: 1px solid #475569; padding: 6px; border-radius: 4px; margin-top: 4px; }
+  .item { background: #0f172a; padding: 10px; border-radius: 7px; margin-bottom: 8px; border: 1px solid #334155; }
+  .item.act { border-color: #facc15; background: #1e293b; }
+  input, textarea { width: 97%; background: #0f172a; color: #fff; border: 1px solid #475569; padding: 7px; border-radius: 5px; margin-top: 4px; font-family: inherit; }
+  .log-row { display: flex; gap: 12px; padding: 6px 0; border-bottom: 1px solid #334155; font-size: 14px; }
+  .ts-btn { background: #334155; color: #facc15; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; white-space: nowrap; }
+  h3 { color: #facc15; margin-top: 0; }
 </style></head><body><div class="box">
-  <h2 style="color:#facc15;margin-top:0;">🎬 Anteprima Tagli & Sottotitoli — CostyCNC</h2>
+  <h2 style="color:#facc15;margin-top:0;">🎬 Dashboard Controllo AI & Anteprima — CostyCNC</h2>
   <video id="v" src="__VIDEO__" controls></video>
-  <div class="sub">
+  
+  <div class="card sub">
     <div id="lbl" style="color:#facc15;font-weight:bold;font-size:13px;">Pronto</div>
     <div id="sit" class="it">Premi Avvia Montaggio Tagliato</div>
     <div id="sen" class="en">Salterà in automatico le parti tagliate</div>
   </div>
+
   <div class="btns">
     <button onclick="go(0)">▶ Avvia Montaggio Tagliato (con Hook)</button>
     <button onclick="go(idx+1)">⏭ Clip Successiva</button>
-    <button class="ok" onclick="dl()">💾 Scarica JSON Corretto</button>
+    <button class="ok" onclick="dl()">💾 Scarica JSON Approvato</button>
   </div>
-  <div id="list"></div>
+
+  <div class="card">
+    <h3>🧠 Cosa ha capito Gemini del video (Diagnostica)</h3>
+    <p id="summary" style="color:#e2e8f0; line-height:1.5;"></p>
+    <div id="timeline"></div>
+  </div>
+
+  <div class="card">
+    <h3>✂️ Clip Tagliate & Sottotitoli (Modificabili)</h3>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <h3>📝 Titoli & Descrizione YouTube SEO (Modificabili)</h3>
+    <div id="seo-titles"></div>
+    <div style="font-size:13px; color:#94a3b8; margin-top:10px;">Descrizione YouTube:</div>
+    <textarea id="seo-desc" rows="7" onchange="plan.description=this.value"></textarea>
+  </div>
 </div><script>
 const plan = __PLAN__;
 const segs = __SEGS__;
 const v = document.getElementById('v');
 let idx = 0, auto = false;
+
+function jumpTo(ts) {
+  const p = ts.split(':').map(Number);
+  const sec = p.length === 2 ? p[0]*60 + p[1] : p[0]*3600 + p[1]*60 + p[2];
+  auto = false; v.currentTime = sec; v.play();
+}
+
+function initDiag() {
+  document.getElementById('summary').innerText = plan.riassunto_generale_it || "";
+  const tl = document.getElementById('timeline');
+  (plan.cronologia_completa_it || []).forEach(ev => {
+    const r = document.createElement('div');
+    r.className = 'log-row';
+    r.innerHTML = `<span class="ts-btn" onclick="jumpTo('${ev.timestamp}')">⏱ ${ev.timestamp}</span><span>${ev.cosa_succede_it}</span>`;
+    tl.appendChild(r);
+  });
+
+  const tBox = document.getElementById('seo-titles');
+  (plan.titles || []).forEach((t, i) => {
+    const inp = document.createElement('input');
+    inp.value = t;
+    inp.onchange = () => { plan.titles[i] = inp.value; };
+    tBox.appendChild(inp);
+  });
+  document.getElementById('seo-desc').value = plan.description || "";
+}
 
 function draw() {
   const l = document.getElementById('list'); l.innerHTML = '';
@@ -177,11 +229,19 @@ function draw() {
     l.appendChild(d);
   });
 }
+
 function upd(i, lang, val) {
   segs[i][lang] = val;
-  if (segs[i].isHook) { if (lang==='it') plan.hook_narration_it=val; else plan.hook_narration=val; }
-  else { const c=segs[i].clipIdx; if (lang==='it') plan.keep_clips[c].narration_it=val; else plan.keep_clips[c].narration=val; }
+  if (segs[i].isHook) {
+    if (lang === 'it') plan.hook_narration_it = val;
+    else plan.hook_narration = val;
+  } else {
+    const c = segs[i].clipIdx;
+    if (lang === 'it') plan.keep_clips[c].narration_it = val;
+    else plan.keep_clips[c].narration = val;
+  }
 }
+
 function go(i) {
   if (i >= segs.length) { auto = false; v.pause(); document.getElementById('lbl').innerText = "✅ Fine"; return; }
   idx = i; auto = true; const s = segs[i];
@@ -191,12 +251,16 @@ function go(i) {
   document.getElementById('sen').innerText = s.en || "";
   draw();
 }
+
 v.addEventListener('timeupdate', () => { if (auto && v.currentTime >= segs[idx].end) go(idx + 1); });
+
 function dl() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], {type: 'application/json'}));
   a.download = 'piano_approvato.json'; a.click();
 }
+
+initDiag();
 draw();
 </script></body></html>"""
 
@@ -213,3 +277,4 @@ draw();
 
 if __name__ == "__main__":
     genera_player_html()
+
