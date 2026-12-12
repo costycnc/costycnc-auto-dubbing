@@ -22,25 +22,38 @@ VIDEO_FILE = "video.mp4"
 PROMPT_FILE = "prompt.txt"
 APPROVED_JSON = "piano_approvato.json"
 MUSIC_FILE = "music.mp3"  # Opzionale: se non c'è, genera musica ambient no-copyright
-PIPER_VOICE = "en_US-ryan-medium"
-FINAL_VIDEO = "CostyCNC_Tutorial_Pronto.mp4"
-SRT_OUT = "subtitles_EN.srt"
-DESC_OUT = "descrizione_youtube.txt"
 # ======================================================
+
+REGOLE_FISSE_PROMPT = """
+REGOLE RIGIDE DA RISPETTARE PER IL MONTAGGIO E IL PARLATO:
+1. "hook": scegli 4-5 secondi del risultato finale del video (taglio completato o macchina in azione) da mettere all'inizio (00:00) come anteprima visiva (formato "MM:SS-MM:SS").
+2. "hook_narration" e "hook_narration_it": scrivi rispettivamente in INGLESE e in ITALIANO una frase coinvolgente di massimo 8-10 parole (durata lettura 3.5-4 secondi) per catturare l'attenzione sull'anteprima iniziale.
+3. "keep_clips" (NO PAUSE LUNGHE): elenca SOLO i tratti utili del video in ordine cronologico, tagliando tempi morti, attese di caricamento ed errori. NON creare MAI singole clip più lunghe di 12-15 secondi: se un'operazione dura di più, spezzala in clip brevi da 8-12 secondi tagliando le parti ripetitive nel mezzo.
+4. "narration" e "narration_it" (TONO DISCORSIVO E FLUIDO): racconta ciò che accade sullo schermo rispettivamente in INGLESE tecnico naturale e in ITALIANO chiaro, collegando le azioni tra loro con transizioni morbide (es. "Now, let's...", "Once that's set,...", "Next, we click..."). Scrivi periodi completi e ben ritmati mantenendo una media di circa 2,2 - 2,5 parole al secondo rispetto alla durata della clip (es. clip di 8 secondi = circa 18-20 parole) per garantire un sincrono perfetto senza lunghe pause mute. Se una clip mostra solo la macchina che prosegue un taglio già spiegato, lascia "".
+5. "url": ogni volta che in una clip si apre una pagina web di costycnc.it (es. costycnc.it/cm8 o uno dei tools), scrivi l'indirizzo pulito senza https:// (es. "costycnc.it/cm8") per farlo apparire grande per 3.8 secondi; altrimenti lascia "".
+6. "outro_narration" e "outro_narration_it": scrivi rispettivamente in INGLESE e in ITALIANO una frase finale d'impatto (10-12 parole) per la schermata conclusiva di CostyCNC.it, che lasci un bel ricordo del brand e inviti a provare i tool gratuiti sul sito e iscriversi al canale.
+7. "titles" e "titles_it": scrivi 3 titoli SEO per YouTube (in inglese e in italiano), ciascuno rigorosamente inferiore ai 100 caratteri.
+8. "description" e "description_it": scrivi la descrizione YouTube SEO completa (in inglese e in italiano) basata sul video, con capitoli e hashtag pertinenti.
+"""
 
 class ClipItem(BaseModel):
     start: str = Field(description="Inizio clip formato MM:SS.ms o HH:MM:SS.ms")
     end: str = Field(description="Fine clip formato MM:SS.ms o HH:MM:SS.ms")
     narration: str = Field(description="Narrazione inglese sincronizzata alla durata della clip")
+    narration_it: str = Field(default="", description="Narrazione italiana sincronizzata alla durata della clip")
     url: Optional[str] = Field(default="", description="Eventuale URL breve da mostrare a schermo, es. costycnc.it")
 
 class VideoPlan(BaseModel):
     hook: str = Field(default="", description="Intervallo anteprima finale es. 01:10-01:14")
     hook_narration: str = Field(default="", description="Frase inglese per l'anteprima iniziale")
+    hook_narration_it: str = Field(default="", description="Frase italiana per l'anteprima iniziale")
     keep_clips: List[ClipItem]
     outro_narration: str = Field(description="Frase inglese finale per la schermata CostyCNC.it")
+    outro_narration_it: str = Field(default="", description="Frase italiana finale per la schermata CostyCNC.it")
     titles: List[str] = Field(description="3 titoli YouTube SEO in inglese")
+    titles_it: List[str] = Field(default_factory=list, description="3 titoli YouTube SEO in italiano")
     description: str = Field(description="Descrizione YouTube SEO in inglese")
+    description_it: str = Field(default="", description="Descrizione YouTube SEO in italiano")
 
 def to_ms(ts):
     parts = [float(p) for p in str(ts).strip().split(":")]
@@ -55,9 +68,9 @@ def ms_to_srt(ms):
     s, milli = divmod(rem, 1000)
     return f"{h:02d}:{m:02d}:{s:02d},{milli:03d}"
 
-def genera_voce(testo, out_wav):
+def genera_voce(testo, out_wav, voice_model):
     subprocess.run([
-        "python3", "-m", "piper", "-m", PIPER_VOICE, "--length-scale", "0.90", "-f", out_wav
+        "python3", "-m", "piper", "-m", voice_model, "--length-scale", "0.90", "-f", out_wav
     ], input=testo.encode("utf-8"), check=True)
 
 def wrap_text_lines(draw, text, font, max_w):
@@ -114,7 +127,7 @@ def create_banner(url_text, w, h, out_png):
         curr_y += lh + spacing
     img.save(out_png)
 
-def crea_outro_costycnc(w, h, out_img_path):
+def crea_outro_costycnc(w, h, out_img_path, is_it=False):
     bg = Image.new("RGB", (w, h), (15, 23, 42))
     try:
         resp = requests.get("https://costycnc.it", timeout=8)
@@ -176,9 +189,12 @@ def crea_outro_costycnc(w, h, out_img_path):
             draw.text(((w - lw) // 2 - bbox[0], cy - bbox[1]), ln, font=font, fill=color)
             cy += lh + sp
 
+    sub_txt = "Dal Disegno al Taglio su Polistirolo in Un Clic" if is_it else "From Drawing to Hot-Wire Foam Cut in One Click"
+    cta_txt = "Prova i Tool Gratuiti nel Browser e Iscriviti!" if is_it else "Try the Free Browser Tools & Subscribe!"
+
     draw_centered_wrapped("COSTYCNC.IT", 0.32, int(w * 0.11 if is_vertical else h * 0.11), font_bold, (250, 204, 21))
-    draw_centered_wrapped("From Drawing to Hot-Wire Foam Cut in One Click", 0.50, int(w * 0.055 if is_vertical else h * 0.048), font_bold, (255, 255, 255))
-    draw_centered_wrapped("Try the Free Browser Tools & Subscribe!", 0.70, int(w * 0.045 if is_vertical else h * 0.038), font_reg, (15, 23, 42), box_bg=(250, 204, 21))
+    draw_centered_wrapped(sub_txt, 0.50, int(w * 0.055 if is_vertical else h * 0.048), font_bold, (255, 255, 255))
+    draw_centered_wrapped(cta_txt, 0.70, int(w * 0.045 if is_vertical else h * 0.038), font_reg, (15, 23, 42), box_bg=(250, 204, 21))
     bg.save(out_img_path)
 
 def genera_musica_sottofondo(durata_ms, out_wav):
@@ -223,28 +239,35 @@ def trova_link_costycnc(testo_video):
         ]
     return "\n".join(link_trovati)
 
-def run_all():
+def run_all(lingua="EN"):
+    lang = str(lingua).strip().upper()
+    is_it = (lang == "IT")
+    voice_model = "it_IT-riccardo-x_low" if is_it else "en_US-ryan-medium"
+    final_video_out = f"CostyCNC_Tutorial_{lang}.mp4"
+    srt_out = f"subtitles_{lang}.srt"
+    desc_out = f"descrizione_youtube_{lang}.txt"
+
     if not os.path.exists(VIDEO_FILE):
         print(f"⚠️ ERRORE: Carica '{VIDEO_FILE}' nella cartella a sinistra prima di premere Play!")
         return
 
     if os.path.exists(APPROVED_JSON):
-        print(f"📄 Trovato '{APPROVED_JSON}': monto subito il video finale!")
+        print(f"📄 Trovato '{APPROVED_JSON}': monto subito il video in {lang}!")
         with open(APPROVED_JSON, "r", encoding="utf-8") as f:
             plan = json.load(f)
     else:
-        if not os.path.exists(PROMPT_FILE):
-            print(f"⚠️ ERRORE: Carica '{PROMPT_FILE}' (oppure '{APPROVED_JSON}') nella cartella a sinistra!")
-            return
+        prompt_utente = ""
+        if os.path.exists(PROMPT_FILE):
+            with open(PROMPT_FILE, "r", encoding="utf-8") as f:
+                prompt_utente = f.read().strip()
+
+        prompt_completo = f"{prompt_utente}\n\n{REGOLE_FISSE_PROMPT}".strip()
 
         api_key = userdata.get("GEMINI_API_KEY")
         os.environ["GOOGLE_GENAI_API_VERSION"] = "v1beta"
         client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
 
-        with open(PROMPT_FILE, "r", encoding="utf-8") as f:
-            prompt_utente = f.read().strip()
-
-        print("0/5 - Invio video ad alta risoluzione e prompt.txt a Gemini...")
+        print(f"0/5 - Invio video ad alta risoluzione a Gemini (lingua: {lang})...")
         video_up = client.files.upload(file=VIDEO_FILE)
         while video_up.state.name == "PROCESSING":
             time.sleep(3)
@@ -252,21 +275,30 @@ def run_all():
 
         resp_plan = client.models.generate_content(
             model="gemini-3-flash-preview",
-            contents=[video_up, prompt_utente],
+            contents=[video_up, prompt_completo],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=VideoPlan,
-                temperature=0.1,
+                temperature=0.2,
                 media_resolution="MEDIA_RESOLUTION_HIGH",
             ),
         )
         client.files.delete(name=video_up.name)
         plan = json.loads(resp_plan.text)
+        with open(APPROVED_JSON, "w", encoding="utf-8") as f:
+            json.dump(plan, f, indent=2, ensure_ascii=False)
 
     clips = plan.get("keep_clips", [])
     hook_str = plan.get("hook", "")
-    hook_narr = plan.get("hook_narration", "").strip()
-    outro_narr = plan.get("outro_narration", "Visit costycnc.it to try all free hot-wire tools, and subscribe for more CNC tutorials!").strip()
+
+    if is_it:
+        hook_narr = (plan.get("hook_narration_it") or plan.get("hook_narration", "")).strip()
+        outro_narr = (plan.get("outro_narration_it") or "Visita costycnc.it per provare tutti gli strumenti gratuiti per il taglio a filo caldo e iscriviti al canale!").strip()
+        preview_label = "ANTEPRIMA RISULTATO FINALE"
+    else:
+        hook_narr = plan.get("hook_narration", "").strip()
+        outro_narr = plan.get("outro_narration", "Visit costycnc.it to try all free hot-wire tools, and subscribe for more CNC tutorials!").strip()
+        preview_label = "FINAL RESULT PREVIEW"
 
     with tempfile.TemporaryDirectory() as tmp:
         print("1/5 - Montaggio fluido e gancio visivo iniziale...")
@@ -280,7 +312,7 @@ def run_all():
                 hook_p = os.path.join(tmp, "hook.mp4")
                 subprocess.run([
                     "ffmpeg", "-y", "-ss", f"{hs/1000:.3f}", "-to", f"{he/1000:.3f}",
-                    "-i", VIDEO_FILE, "-vf", "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='FINAL RESULT PREVIEW':fontcolor=yellow:fontsize=h*0.045:box=1:boxcolor=black@0.75:boxborderw=14:x=(w-text_w)/2:y=40",
+                    "-i", VIDEO_FILE, "-vf", f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='{preview_label}':fontcolor=yellow:fontsize=h*0.045:box=1:boxcolor=black@0.75:boxborderw=14:x=(w-text_w)/2:y=40",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-an", hook_p
                 ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
                 seg_files.append(hook_p)
@@ -307,8 +339,8 @@ def run_all():
         subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_txt, "-c", "copy", base_video],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
-        print("2/5 - Generazione voce locale Ryan (Hook + Tutorial + Outro)...")
-        subprocess.run(["python3", "-m", "piper.download_voices", PIPER_VOICE], check=True)
+        print(f"2/5 - Generazione voce locale {lang} ({voice_model})...")
+        subprocess.run(["python3", "-m", "piper.download_voices", voice_model], check=True)
 
         final_audio = AudioSegment.empty()
         curr_audio_ms = 0
@@ -319,7 +351,7 @@ def run_all():
         if hook_narr:
             full_narration.append(hook_narr)
             wav_hook = os.path.join(tmp, "v_hook.wav")
-            genera_voce(hook_narr, wav_hook)
+            genera_voce(hook_narr, wav_hook, voice_model)
             hook_audio = AudioSegment.from_wav(wav_hook)
             final_audio += hook_audio
             curr_audio_ms = len(hook_audio)
@@ -327,18 +359,12 @@ def run_all():
 
         valid_clips = [c for c in clips if to_ms(c["end"]) > to_ms(c["start"])]
         for idx, c in enumerate(valid_clips):
-            txt = c.get("narration", "").strip()
+            txt = (c.get("narration_it") or c.get("narration", "")).strip() if is_it else c.get("narration", "").strip()
             url_txt = c.get("url", "").strip()
             target_ms = timeline_map[idx]
 
             if url_txt:
                 url_overlays.append((target_ms / 1000.0, (target_ms + 3800) / 1000.0, url_txt))
-
-            if txt:
-                full_narration.append(txt)
-                wav = os.path.join(tmp, f"v_{idx}.wav")
-                genera_voce(txt, wav)
-                clip_audio = AudioSegment.from_wav(wav)
 
                 start_play_ms = max(target_ms, curr_audio_ms + 150)
                 if start_play_ms > curr_audio_ms:
@@ -380,7 +406,7 @@ def run_all():
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
         wav_outro = os.path.join(tmp, "v_outro.wav")
-        genera_voce(outro_narr, wav_outro)
+        genera_voce(outro_narr, wav_outro, voice_model)
         outro_audio = AudioSegment.from_wav(wav_outro)
         outro_dur_sec = max(5.5, (len(outro_audio) / 1000.0) + 1.0)
 
@@ -391,7 +417,7 @@ def run_all():
         srt_lines.append(f"{len(srt_lines)+1}\n{ms_to_srt(outro_start_ms)} --> {ms_to_srt(outro_start_ms + len(outro_audio))}\n{outro_narr}\n")
 
         outro_img = os.path.join(tmp, "outro.jpg")
-        crea_outro_costycnc(vw, vh, outro_img)
+        crea_outro_costycnc(vw, vh, outro_img, is_it=is_it)
         outro_mp4 = os.path.join(tmp, "outro.mp4")
         subprocess.run([
             "ffmpeg", "-y", "-loop", "1", "-i", outro_img, "-t", f"{outro_dur_sec:.2f}",
@@ -433,33 +459,37 @@ def run_all():
 
         mixed_audio = ducked_music.overlay(final_audio)
 
-        with open(SRT_OUT, "w", encoding="utf-8") as f:
+        with open(srt_out, "w", encoding="utf-8") as f:
             f.write("\n".join(srt_lines))
         voice_mp3 = os.path.join(tmp, "voice_mixed.mp3")
         mixed_audio.export(voice_mp3, format="mp3", bitrate="192k")
 
         subprocess.run([
             "ffmpeg", "-y", "-i", full_video_no_audio, "-i", voice_mp3,
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", FINAL_VIDEO
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", final_video_out
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
         print("5/5 - Ricerca link pertinenti da costycnc.it per YouTube...")
         links_str = trova_link_costycnc(" ".join(full_narration))
-        with open(DESC_OUT, "w", encoding="utf-8") as f:
-            f.write("=== TITOLI CONSIGLIATI ===\n")
-            for i, t in enumerate(plan.get("titles", []), 1):
+        titles_list = (plan.get("titles_it") or plan.get("titles", [])) if is_it else plan.get("titles", [])
+        desc_text = (plan.get("description_it") or plan.get("description", "")) if is_it else plan.get("description", "")
+
+        with open(desc_out, "w", encoding="utf-8") as f:
+            f.write(f"=== TITOLI CONSIGLIATI ({lang}) ===\n")
+            for i, t in enumerate(titles_list, 1):
                 f.write(f"{i}. {t}\n")
-            f.write("\n=== DESCRIZIONE YOUTUBE ===\n")
-            f.write(plan.get("description", "") + "\n")
+            f.write(f"\n=== DESCRIZIONE YOUTUBE ({lang}) ===\n")
+            f.write(desc_text + "\n")
             f.write("\n=== LINK PERTINENTI DA COSTYCNC.IT ===\n")
             f.write(links_str + "\n")
 
-    print("✅ Fatto! Scarico Video, Sottotitoli e Descrizione SEO...")
-    files.download(FINAL_VIDEO)
-    files.download(SRT_OUT)
-    files.download(DESC_OUT)
+    print(f"✅ Fatto! Scarico Video, Sottotitoli e Descrizione SEO ({lang})...")
+    files.download(final_video_out)
+    files.download(srt_out)
+    files.download(desc_out)
 
 if __name__ == "__main__":
-    run_all()
+    run_all("EN")
+
 
 
