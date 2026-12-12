@@ -50,21 +50,15 @@ def genera_player_html():
         print(f"⚠️ ERRORE: Carica '{VIDEO_FILE}' nella cartella a sinistra prima di premere Play!")
         return
 
-    try:
-        api_key = userdata.get("GEMINI_API_KEY")
-        os.environ["GOOGLE_GENAI_API_VERSION"] = "v1beta"
-        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
-    except Exception as e:
-        print(f"⚠️ ERRORE API KEY: Verifica di aver attivato 'GEMINI_API_KEY' nei Secrets a sinistra. Dettagli: {e}")
-        return
+    api_key = userdata.get("GEMINI_API_KEY")
+    os.environ["GOOGLE_GENAI_API_VERSION"] = "v1beta"
+    client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
 
     prompt_utente = ""
     if os.path.exists(PROMPT_FILE):
         with open(PROMPT_FILE, "r", encoding="utf-8") as f:
             prompt_utente = f.read().strip()
         print(f"📄 Prompt caricato da '{PROMPT_FILE}'.")
-    else:
-        print(f"⚠️ '{PROMPT_FILE}' non trovato, procedo con analisi standard.")
 
     prompt_completo = (
         f"{prompt_utente}\n\n"
@@ -80,29 +74,16 @@ def genera_player_html():
         time.sleep(3)
         video_up = client.files.get(name=video_up.name)
 
-    modelli = ["gemini-3-flash-preview", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
-    resp = None
-    for tentativo, mod in enumerate(modelli, 1):
-        try:
-            print(f"   Tentativo {tentativo} con {mod}...")
-            resp = client.models.generate_content(
-                model=mod,
-                contents=[video_up, prompt_completo],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=VideoPlan,
-                    temperature=0.1,
-                    media_resolution="MEDIA_RESOLUTION_HIGH",
-                ),
-            )
-            break
-        except Exception as e:
-            if "503" in str(e) or "429" in str(e) or "UNAVAILABLE" in str(e):
-                print(f"   ⏳ Server occupato (tentativo {tentativo}/3), attendo 10 secondi...")
-                time.sleep(10)
-            else:
-                raise e
-
+    resp = client.models.generate_content(
+        model="gemini-3-flash-preview",
+        contents=[video_up, prompt_completo],
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=VideoPlan,
+            temperature=0.1,
+            media_resolution="MEDIA_RESOLUTION_HIGH",
+        ),
+    )
     client.files.delete(name=video_up.name)
     plan = json.loads(resp.text)
 
@@ -116,8 +97,10 @@ def genera_player_html():
         hs, he = [to_sec(x) for x in hook_str.split("-")]
         if he > hs:
             segmenti_js.append({
-                "label": f"ANTEPRIMA INIZIALE (Hook: {hook_str})",
+                "label": "ANTEPRIMA INIZIALE (Hook)",
                 "start": hs, "end": he,
+                "startStr": hook_str.split("-")[0].strip(),
+                "endStr": hook_str.split("-")[1].strip(),
                 "it": plan.get("hook_narration_it", ""),
                 "en": plan.get("hook_narration", ""),
                 "isHook": True, "clipIdx": -1
@@ -127,76 +110,118 @@ def genera_player_html():
         s_sec, e_sec = to_sec(c["start"]), to_sec(c["end"])
         if e_sec > s_sec:
             segmenti_js.append({
-                "label": f"Clip {idx+1} ({c['start']} - {c['end']})",
+                "label": f"Clip {idx+1}",
                 "start": s_sec, "end": e_sec,
+                "startStr": c["start"], "endStr": c["end"],
                 "it": c.get("narration_it", ""),
                 "en": c.get("narration", ""),
                 "isHook": False, "clipIdx": idx
             })
 
     template_html = """<!DOCTYPE html>
-<html lang="it"><head><meta charset="UTF-8"><title>Controllo AI & Anteprima — CostyCNC</title>
+<html lang="it"><head><meta charset="UTF-8"><title>Regia & Controllo AI — CostyCNC</title>
 <style>
   body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; display: flex; justify-content: center; }
-  .box { max-width: 960px; width: 100%; }
-  video { width: 100%; max-height: 52vh; background: #000; border-radius: 10px; border: 1px solid #334155; }
-  .card { background: #1e293b; border-radius: 10px; padding: 16px; margin-top: 15px; border: 1px solid #334155; }
+  .box { max-width: 980px; width: 100%; }
+  video { width: 100%; max-height: 50vh; background: #000; border-radius: 10px; border: 2px solid #334155; }
+  .card { background: #1e293b; border-radius: 10px; padding: 16px; margin-top: 14px; border: 1px solid #334155; }
   .sub { border-left: 5px solid #facc15; }
   .it { font-size: 19px; font-weight: bold; color: #fde047; margin: 4px 0; }
   .en { font-size: 15px; color: #cbd5e1; margin: 4px 0; }
-  .btns { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; }
-  button { background: #3b82f6; color: #fff; border: none; padding: 10px 15px; border-radius: 7px; font-weight: bold; cursor: pointer; }
+  .btns { display: flex; gap: 10px; margin: 14px 0; flex-wrap: wrap; align-items: center; }
+  button { background: #3b82f6; color: #fff; border: none; padding: 10px 14px; border-radius: 7px; font-weight: bold; cursor: pointer; font-size: 14px; }
+  button:hover { background: #2563eb; }
+  button.warn { background: #f59e0b; color: #0f172a; }
   button.ok { background: #10b981; }
-  .item { background: #0f172a; padding: 10px; border-radius: 7px; margin-bottom: 8px; border: 1px solid #334155; }
+  .item { background: #0f172a; padding: 12px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #334155; }
   .item.act { border-color: #facc15; background: #1e293b; }
+  .time-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; font-size: 13px; color: #94a3b8; }
+  .time-bar input { width: 75px; text-align: center; font-weight: bold; color: #facc15; }
   input, textarea { width: 97%; background: #0f172a; color: #fff; border: 1px solid #475569; padding: 7px; border-radius: 5px; margin-top: 4px; font-family: inherit; }
   .log-row { display: flex; gap: 12px; padding: 6px 0; border-bottom: 1px solid #334155; font-size: 14px; }
   .ts-btn { background: #334155; color: #facc15; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; white-space: nowrap; }
   h3 { color: #facc15; margin-top: 0; }
 </style></head><body><div class="box">
-  <h2 style="color:#facc15;margin-top:0;">🎬 Dashboard Controllo AI & Anteprima — CostyCNC</h2>
+  <h2 style="color:#facc15;margin-top:0;">🎬 Regia & Controllo AI — CostyCNC</h2>
   <video id="v" src="__VIDEO__" controls></video>
   
   <div class="card sub">
-    <div id="lbl" style="color:#facc15;font-weight:bold;font-size:13px;">Pronto</div>
-    <div id="sit" class="it">Premi Avvia Montaggio Tagliato</div>
-    <div id="sen" class="en">Salterà in automatico le parti tagliate</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <span id="lbl" style="color:#facc15;font-weight:bold;font-size:14px;">Pronto</span>
+      <div class="time-bar" style="margin:0;">
+        <span>Inizio: <input id="cur-start" onchange="updCurTime('start', this.value)"></span>
+        <span>Fine: <input id="cur-end" onchange="updCurTime('end', this.value)"></span>
+      </div>
+    </div>
+    <input id="cur-it" class="it" style="background:#0f172a; border:1px solid #475569; padding:6px 10px; border-radius:6px; width:97%; margin-top:8px;" placeholder="Testo italiano..." onchange="updCurTxt('it', this.value)">
+    <input id="cur-en" class="en" style="background:#0f172a; border:1px solid #475569; padding:6px 10px; border-radius:6px; width:97%; margin-top:6px;" placeholder="Testo inglese..." onchange="updCurTxt('en', this.value)">
   </div>
 
   <div class="btns">
-    <button onclick="go(0)">▶ Avvia Montaggio Tagliato (con Hook)</button>
-    <button onclick="go(idx+1)">⏭ Clip Successiva</button>
+    <button onclick="go(0)">▶ Avvia Tutto (con Hook)</button>
+    <button onclick="go(Math.max(0, idx-1))">⏮ Precedente</button>
+    <button class="warn" onclick="togglePause()">⏸ Pausa / Riprendi</button>
+    <button onclick="go(idx+1)">⏭ Prossima</button>
     <button class="ok" onclick="dl()">💾 Scarica JSON Approvato</button>
   </div>
 
   <div class="card">
-    <h3>🧠 Cosa ha capito Gemini del video (Diagnostica)</h3>
+    <h3>🧠 Diagnostica Gemini (Cosa ha capito minuto per minuto)</h3>
     <p id="summary" style="color:#e2e8f0; line-height:1.5;"></p>
     <div id="timeline"></div>
   </div>
 
   <div class="card">
-    <h3>✂️ Clip Tagliate & Sottotitoli (Modificabili)</h3>
+    <h3>✂️ Tutte le Clip Tagliate & Sottotitoli</h3>
     <div id="list"></div>
   </div>
 
   <div class="card">
-    <h3>📝 Titoli & Descrizione YouTube SEO (Modificabili)</h3>
+    <h3>📝 Titoli & Descrizione YouTube SEO</h3>
     <div id="seo-titles"></div>
-    <div style="font-size:13px; color:#94a3b8; margin-top:10px;">Descrizione YouTube:</div>
-    <textarea id="seo-desc" rows="7" onchange="plan.description=this.value"></textarea>
+    <textarea id="seo-desc" rows="6" style="margin-top:10px;" onchange="plan.description=this.value"></textarea>
   </div>
 </div><script>
 const plan = __PLAN__;
 const segs = __SEGS__;
 const v = document.getElementById('v');
-let idx = 0, auto = false;
+let idx = 0, auto = false, isPaused = false;
+
+function toSec(ts) {
+  const p = String(ts).trim().split(':').map(Number);
+  return p.length === 2 ? p[0]*60 + p[1] : p[0]*3600 + p[1]*60 + p[2];
+}
 
 function jumpTo(ts) {
-  const p = ts.split(':').map(Number);
-  const sec = p.length === 2 ? p[0]*60 + p[1] : p[0]*3600 + p[1]*60 + p[2];
-  auto = false; v.currentTime = sec; v.play();
+  auto = false; isPaused = false;
+  v.currentTime = toSec(ts); v.play();
 }
+
+function togglePause() {
+  if (!auto) { if (v.paused) v.play(); else v.pause(); return; }
+  isPaused = !isPaused;
+  if (isPaused) {
+    v.pause();
+    document.getElementById('lbl').innerText = "⏸ IN PAUSA — " + segs[idx].label;
+  } else {
+    document.getElementById('lbl').innerText = segs[idx].label;
+    if (v.currentTime >= segs[idx].end) go(idx + 1);
+    else v.play();
+  }
+}
+
+function aggiornaBoxAttivo(i) {
+  if (!segs[i]) return;
+  const s = segs[i];
+  document.getElementById('lbl').innerText = s.label;
+  document.getElementById('cur-start').value = s.startStr;
+  document.getElementById('cur-end').value = s.endStr;
+  document.getElementById('cur-it').value = s.it || "";
+  document.getElementById('cur-en').value = s.en || "";
+}
+
+function updCurTime(field, val) { updTime(idx, field, val); draw(); }
+function updCurTxt(lang, val) { updTxt(idx, lang, val); draw(); }
 
 function initDiag() {
   document.getElementById('summary').innerText = plan.riassunto_generale_it || "";
@@ -207,15 +232,14 @@ function initDiag() {
     r.innerHTML = `<span class="ts-btn" onclick="jumpTo('${ev.timestamp}')">⏱ ${ev.timestamp}</span><span>${ev.cosa_succede_it}</span>`;
     tl.appendChild(r);
   });
-
   const tBox = document.getElementById('seo-titles');
   (plan.titles || []).forEach((t, i) => {
-    const inp = document.createElement('input');
-    inp.value = t;
+    const inp = document.createElement('input'); inp.value = t;
     inp.onchange = () => { plan.titles[i] = inp.value; };
     tBox.appendChild(inp);
   });
   document.getElementById('seo-desc').value = plan.description || "";
+  aggiornaBoxAttivo(0);
 }
 
 function draw() {
@@ -223,14 +247,33 @@ function draw() {
   segs.forEach((s, i) => {
     const d = document.createElement('div');
     d.className = 'item' + (i === idx && auto ? ' act' : '');
-    d.innerHTML = `<div onclick="go(${i})" style="cursor:pointer;color:#93c5fd;font-weight:bold;">▶ ${s.label}</div>
-      <input value="${s.it.replace(/"/g, '&quot;')}" onchange="upd(${i},'it',this.value)">
-      <input value="${s.en.replace(/"/g, '&quot;')}" onchange="upd(${i},'en',this.value)">`;
+    d.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span onclick="go(${i})" style="cursor:pointer;color:#93c5fd;font-weight:bold;">▶ ${s.label}</span>
+      </div>
+      <div class="time-bar">
+        <span>Inizio: <input value="${s.startStr}" onchange="updTime(${i},'start',this.value); if(i===idx) aggiornaBoxAttivo(i);"></span>
+        <span>Fine: <input value="${s.endStr}" onchange="updTime(${i},'end',this.value); if(i===idx) aggiornaBoxAttivo(i);"></span>
+      </div>
+      <input value="${s.it.replace(/"/g, '&quot;')}" onchange="updTxt(${i},'it',this.value); if(i===idx) aggiornaBoxAttivo(i);">
+      <input value="${s.en.replace(/"/g, '&quot;')}" onchange="updTxt(${i},'en',this.value); if(i===idx) aggiornaBoxAttivo(i);">`;
     l.appendChild(d);
   });
 }
 
-function upd(i, lang, val) {
+function updTime(i, field, val) {
+  if (field === 'start') {
+    segs[i].startStr = val; segs[i].start = toSec(val);
+    if (segs[i].isHook) plan.hook = segs[i].startStr + "-" + segs[i].endStr;
+    else plan.keep_clips[segs[i].clipIdx].start = val;
+  } else if (field === 'end') {
+    segs[i].endStr = val; segs[i].end = toSec(val);
+    if (segs[i].isHook) plan.hook = segs[i].startStr + "-" + segs[i].endStr;
+    else plan.keep_clips[segs[i].clipIdx].end = val;
+  }
+}
+
+function updTxt(i, lang, val) {
   segs[i][lang] = val;
   if (segs[i].isHook) {
     if (lang === 'it') plan.hook_narration_it = val;
@@ -243,16 +286,22 @@ function upd(i, lang, val) {
 }
 
 function go(i) {
-  if (i >= segs.length) { auto = false; v.pause(); document.getElementById('lbl').innerText = "✅ Fine"; return; }
+  isPaused = false;
+  if (i >= segs.length) { auto = false; v.pause(); document.getElementById('lbl').innerText = "✅ Fine Anteprima"; return; }
   idx = i; auto = true; const s = segs[i];
   v.currentTime = s.start; v.play();
-  document.getElementById('lbl').innerText = s.label;
-  document.getElementById('sit').innerText = s.it || "(Solo azione video)";
-  document.getElementById('sen').innerText = s.en || "";
+  aggiornaBoxAttivo(i);
   draw();
 }
 
-v.addEventListener('timeupdate', () => { if (auto && v.currentTime >= segs[idx].end) go(idx + 1); });
+v.addEventListener('timeupdate', () => {
+  if (!auto || isPaused) return;
+  const s = segs[idx];
+  if (v.currentTime >= s.end) {
+    v.pause();
+    go(idx + 1);
+  }
+});
 
 function dl() {
   const a = document.createElement('a');
@@ -277,4 +326,3 @@ draw();
 
 if __name__ == "__main__":
     genera_player_html()
-
